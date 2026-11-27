@@ -39,7 +39,7 @@ export const CodeStudioWorkspace: React.FC<CodeStudioWorkspaceProps> = ({ locale
 
   return (
     <div className="flex-1 flex min-h-0 bg-[#07090D]">
-      <aside className="w-[250px] bg-[#0B0E14] border-r border-[#212836] p-2.5 flex flex-col gap-1 shrink-0">
+      <aside className="w-[276px] bg-[#0B0E14] border-r border-[#212836] p-2.5 flex flex-col gap-1 shrink-0">
         <div className="px-2 py-1 text-[10px] font-mono uppercase text-[#647087]">
           COMPILED OUTPUT BUNDLE
         </div>

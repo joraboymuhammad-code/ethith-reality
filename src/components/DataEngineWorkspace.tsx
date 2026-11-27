@@ -231,7 +231,10 @@ export const DataEngineWorkspace: React.FC<DataEngineWorkspaceProps> = ({
                         {project.tenantId}
                       </td>
                       {activeCol.fields.map((f) => (
-                        <td key={f.id} className="px-2 py-1.5">
+                        <td
+                          key={f.id}
+                          className={`px-2 py-1.5 ${f.type === 'text' ? 'min-w-[240px]' : 'min-w-[110px]'}`}
+                        >
                           <input
                             value={String(row[f.name] ?? '')}
                             onChange={(e) => {

@@ -189,17 +189,17 @@ export const BLOCK_LIBRARY: BlockTemplate[] = [
           <span>RUNTIME // LIVE</span>
           <span style="color:${theme.accent}">ACTIVE</span>
         </div>
-        <div class="grid grid-cols-3 gap-4">
-          <div>
-            <div class="text-2xl font-bold font-mono">${esc(p.metric1Value)}</div>
+        <div class="grid grid-cols-3 gap-5">
+          <div class="min-w-0">
+            <div class="text-xl font-bold font-mono tabular-nums">${esc(p.metric1Value)}</div>
             <div class="text-xs ${c.muted} mt-1">${esc(p.metric1Label)}</div>
           </div>
-          <div>
-            <div class="text-2xl font-bold font-mono">${esc(p.metric2Value)}</div>
+          <div class="min-w-0">
+            <div class="text-xl font-bold font-mono tabular-nums">${esc(p.metric2Value)}</div>
             <div class="text-xs ${c.muted} mt-1">${esc(p.metric2Label)}</div>
           </div>
-          <div>
-            <div class="text-2xl font-bold font-mono">${esc(p.metric3Value)}</div>
+          <div class="min-w-0">
+            <div class="text-xl font-bold font-mono tabular-nums">${esc(p.metric3Value)}</div>
             <div class="text-xs ${c.muted} mt-1">${esc(p.metric3Label)}</div>
           </div>
         </div>
@@ -706,7 +706,7 @@ export const BLOCK_LIBRARY: BlockTemplate[] = [
       </div>
       <span class="px-2.5 py-1 text-xs font-mono border ${c.subtleBorder}" style="color:${theme.accent}">AUDIO LESSON</span>
     </div>
-    <audio controls class="w-full">
+    <audio controls preload="none" class="w-full">
       <source src="${esc(p.audioUrl)}" type="audio/mpeg" />
     </audio>
     <details class="border-t ${c.subtleBorder} pt-4">

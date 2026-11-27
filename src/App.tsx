@@ -33,7 +33,7 @@ import { CodeStudioWorkspace } from './components/CodeStudioWorkspace';
 import { PublishModal } from './components/PublishModal';
 import { CommandPalette } from './components/CommandPalette';
 
-const STORAGE_KEY = 'ethith_reality_project_v1';
+const STORAGE_KEY = 'ethith_reality_project_v2';
 
 function loadInitialProject(): SiteProject {
   try {

@@ -128,7 +128,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
         <form onSubmit={handlePublish} className="p-5 space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-[#9AA5B8]">
-              GitHub Personal Access Token (PAT — `repo` huquqi bilan)
+              GitHub Personal Access Token (PAT — repo huquqi bilan)
             </label>
             <input
               type="password"

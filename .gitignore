@@ -6,3 +6,4 @@ dist
 *.log
 .impeccable/mocks
 .impeccable/review
+tsconfig.tsbuildinfo
