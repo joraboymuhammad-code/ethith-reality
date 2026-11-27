@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-void: #07090d;
+  --color-charcoal: #0b0e14;
+  --color-panel: #10141c;
+  --color-elevated: #151b26;
+  --color-hover: #1b2230;
+  --color-hairline: #212836;
+  --color-hairline-strong: #2e384b;
+  --color-ink: #edf1f7;
+  --color-ink-muted: #9aa5b8;
+  --color-ink-dim: #647087;
+
+  --color-signal: #00e5ff;
+  --color-signal-dim: #00b8d4;
+  --color-live: #22c55e;
+  --color-warn: #f59e0b;
+  --color-danger: #ef4444;
+  --color-violet: #a78bfa;
+}
+
+:root {
+  color-scheme: dark;
+  --ease-out-studio: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --studio-grid-color: rgba(148, 163, 184, 0.08);
+  --studio-grid-major: rgba(0, 229, 255, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--color-void);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  caret-color: var(--color-signal);
+}
+
+/* Precision studio scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 229, 255, 0.45);
+}
+
+/* Tactile button press physics (Emil design-eng) */
+.studio-btn {
+  transition: transform 140ms var(--ease-out-studio),
+    background-color 140ms var(--ease-out-studio),
+    border-color 140ms var(--ease-out-studio),
+    color 140ms var(--ease-out-studio);
+}
+
+.studio-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Precision focus ring */
+.studio-focus:focus-visible {
+  outline: 1.5px solid var(--color-signal);
+  outline-offset: 1px;
+}
+
+/* Infinite canvas architectural grid */
+.canvas-dot-grid {
+  background-color: var(--color-void);
+  background-image:
+    linear-gradient(to right, var(--studio-grid-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--studio-grid-major) 1px, transparent 1px),
+    radial-gradient(circle, rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+  background-size: 160px 160px, 160px 160px, 20px 20px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hairline structural panel separator */
+.panel-surface {
+  background-color: var(--color-panel);
+  border-color: var(--color-hairline);
+}
+
+/* Precision signal drop line */
+@keyframes pulseSignal {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.drop-signal-bar {
+  background: var(--color-signal);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.55);
+  animation: pulseSignal 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
