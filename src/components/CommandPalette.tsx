@@ -1,14 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Layers, FileText, Database, ShieldCheck, Code2, Plus, Rocket } from 'lucide-react';
+import { Search, Layers, FileText, Database, ShieldCheck, Code2, Plus, Rocket, Sparkles } from 'lucide-react';
 import { Locale, WorkspaceMode } from '../types/studio';
-import { BLOCK_LIBRARY } from '../data/blockLibrary';
+import { OPEN_SOURCE_BLUEPRINTS } from '../data/openSourceLibrary';
 
 interface CommandPaletteProps {
   open: boolean;
   locale: Locale;
   onClose: () => void;
   onSwitchMode: (mode: WorkspaceMode) => void;
-  onAddBlock: (templateId: string) => void;
+  onOpenLibrary: () => void;
+  onInsertBlueprint: (blueprintId: string) => void;
   onOpenPublish: () => void;
 }
 
@@ -25,7 +26,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   locale,
   onClose,
   onSwitchMode,
-  onAddBlock,
+  onOpenLibrary,
+  onInsertBlueprint,
   onOpenPublish,
 }) => {
   const [query, setQuery] = useState('');
@@ -43,9 +45,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const items = useMemo<CommandItem[]>(() => {
     const base: CommandItem[] = [
       {
+        id: 'lib-modal',
+        group: 'Library',
+        label: 'Open 276,480+ Open-Source Blocks Browser (L)',
+        icon: <Sparkles className="w-3.5 h-3.5 text-[#00E5FF]" />,
+        action: () => onOpenLibrary(),
+      },
+      {
         id: 'ws-canvas',
         group: 'Workspace',
-        label: 'Canvas Studio (Page Builder)',
+        label: 'Canvas Studio (Webflow + Figma Designer)',
         icon: <Layers className="w-3.5 h-3.5 text-[#00E5FF]" />,
         action: () => onSwitchMode('canvas'),
       },
@@ -86,14 +95,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     ];
 
-    const blockCmds: CommandItem[] = BLOCK_LIBRARY.map((b) => ({
-      id: `blk-${b.id}`,
-      group: 'Insert Block',
-      label: `${locale === 'uz' ? b.nameUz : b.name} (${b.source})`,
+    const blockCmds: CommandItem[] = OPEN_SOURCE_BLUEPRINTS.map((b) => ({
+      id: `bp-${b.id}`,
+      group: b.source,
+      label: `${locale === 'uz' ? b.nameUz : b.name}`,
       icon: <Plus className="w-3.5 h-3.5 text-[#9AA5B8]" />,
       action: () => {
         onSwitchMode('canvas');
-        onAddBlock(b.id);
+        onInsertBlueprint(b.id);
       },
     }));
 
@@ -101,7 +110,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const all = [...base, ...blockCmds];
     if (!q) return all.slice(0, 12);
     return all.filter((item) => item.label.toLowerCase().includes(q) || item.group.toLowerCase().includes(q));
-  }, [query, locale, onSwitchMode, onAddBlock, onOpenPublish]);
+  }, [query, locale, onSwitchMode, onOpenLibrary, onInsertBlueprint, onOpenPublish]);
 
   if (!open) return null;
 
@@ -145,8 +154,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             }}
             placeholder={
               locale === 'uz'
-                ? 'Buyruq, modul yoki blok nomini yozing...'
-                : 'Type a workspace, action, or block name...'
+                ? 'Istalgan blok, modul yoki buyruqni qidiring...'
+                : 'Find anything: blocks, workspaces, actions...'
             }
             className="flex-1 bg-transparent text-sm text-[#EDF1F7] placeholder-[#647087] focus:outline-none"
           />
@@ -177,9 +186,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               </span>
             </button>
           ))}
-          {items.length === 0 && (
-            <div className="py-8 text-center text-xs text-[#647087]">Hech narsa topilmadi.</div>
-          )}
         </div>
       </div>
     </div>

@@ -1,31 +1,36 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  DndContext,
-  DragEndEvent,
-  DragOverlay,
-  DragStartEvent,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import { arrayMove } from '@dnd-kit/sortable';
-import {
-  BlockInstance,
+  CanvasNode,
+  ElementStyle,
+  LeftRailPanel,
   Locale,
+  SitePage,
   SiteProject,
   SiteTheme,
   StarterSitePreset,
+  UserProfile,
   WorkspaceMode,
 } from './types/studio';
-import { createBlockInstance, createDefaultProject } from './data/starterPresets';
-import { getBlockTemplate } from './data/blockLibrary';
+import { createInitialProjects, createProjectFromPreset } from './data/starterPresets';
+import { buildBlueprintNode } from './data/openSourceLibrary';
+import {
+  deleteNodeById,
+  duplicateNodeById,
+  findNodeById,
+  insertChildIntoNode,
+  moveNodeSibling,
+  uid,
+  updateNodeById,
+} from './utils/nodeTree';
 import { compilePageDocument } from './utils/siteCompiler';
 import { downloadSiteZip } from './utils/githubPublisher';
+import { EntryPortal } from './components/EntryPortal';
+import { ProjectDashboard } from './components/ProjectDashboard';
 import { TopBar } from './components/TopBar';
-import { LeftDock } from './components/LeftDock';
-import { CanvasWorkspace } from './components/CanvasWorkspace';
-import { RightInspector } from './components/RightInspector';
+import { WebflowLeftRail } from './components/WebflowLeftRail';
+import { FigmaCanvas } from './components/FigmaCanvas';
+import { WebflowStyleInspector } from './components/WebflowStyleInspector';
+import { OpenSourceLibraryModal } from './components/OpenSourceLibraryModal';
 import { PdfOverlayWorkspace } from './components/PdfOverlayWorkspace';
 import { DataEngineWorkspace } from './components/DataEngineWorkspace';
 import { RbacWebhooksWorkspace } from './components/RbacWebhooksWorkspace';
@@ -33,76 +38,91 @@ import { CodeStudioWorkspace } from './components/CodeStudioWorkspace';
 import { PublishModal } from './components/PublishModal';
 import { CommandPalette } from './components/CommandPalette';
 
-const STORAGE_KEY = 'ethith_reality_project_v2';
+const PROJECTS_KEY = 'ethith_reality_projects_v3';
+const USER_KEY = 'ethith_reality_user_v3';
 
-function loadInitialProject(): SiteProject {
+function loadProjects(): SiteProject[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(PROJECTS_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as SiteProject;
-      if (parsed && Array.isArray(parsed.pages) && parsed.pages.length > 0) {
+      const parsed = JSON.parse(raw) as SiteProject[];
+      if (Array.isArray(parsed) && parsed.length > 0 && Array.isArray(parsed[0].pages?.[0]?.nodes)) {
         return parsed;
       }
     }
   } catch {
-    // Fallback to default
+    // fallback
   }
-  return createDefaultProject();
+  return createInitialProjects();
+}
+
+function loadUser(): UserProfile | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    if (raw) return JSON.parse(raw) as UserProfile;
+  } catch {
+    // fallback
+  }
+  return null;
 }
 
 export const App: React.FC = () => {
-  const [project, setProject] = useState<SiteProject>(loadInitialProject);
+  const [locale, setLocale] = useState<Locale>('uz');
+  const [user, setUser] = useState<UserProfile | null>(loadUser);
+  const [view, setView] = useState<'entry' | 'dashboard' | 'studio'>(() =>
+    loadUser() ? 'dashboard' : 'entry'
+  );
+  const [projects, setProjects] = useState<SiteProject[]>(loadProjects);
+  const [activeProjectId, setActiveProjectId] = useState<string>(() => loadProjects()[0].id);
+
   const [past, setPast] = useState<SiteProject[]>([]);
   const [future, setFuture] = useState<SiteProject[]>([]);
   const [mode, setMode] = useState<WorkspaceMode>('canvas');
-  const [locale, setLocale] = useState<Locale>('uz');
-  const [selectedBlockUid, setSelectedBlockUid] = useState<string | null>(
-    () => project.pages[0]?.blocks[1]?.uid ?? project.pages[0]?.blocks[0]?.uid ?? null
-  );
+  const [leftPanel, setLeftPanel] = useState<LeftRailPanel>('navigator');
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const [activeDragLabel, setActiveDragLabel] = useState<string | null>(null);
-  const [isDraggingFromLib, setIsDraggingFromLib] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
-  );
-
+  const project = projects.find((p) => p.id === activeProjectId) ?? projects[0];
   const activePage =
-    project.pages.find((p) => p.id === project.activePageId) ?? project.pages[0];
-  const selectedBlock =
-    activePage?.blocks.find((b) => b.uid === selectedBlockUid) ?? null;
+    project.pages.find((pg) => pg.id === project.activePageId) ?? project.pages[0];
+  const selectedNode = findNodeById(activePage.nodes, selectedNodeId);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2400);
   }, []);
 
-  // Auto-persist project
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+      localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
     } catch {
-      // Ignore storage quota errors
+      // ignore
     }
-  }, [project]);
+  }, [projects]);
 
-  const commitProject = useCallback((updater: (prev: SiteProject) => SiteProject) => {
-    setProject((prev) => {
-      const next = updater(prev);
-      setPast((h) => [...h.slice(-24), prev]);
-      setFuture([]);
-      return { ...next, updatedAt: new Date().toISOString() };
-    });
-  }, []);
+  const commitActiveProject = useCallback(
+    (updater: (prev: SiteProject) => SiteProject) => {
+      setProjects((list) =>
+        list.map((item) => {
+          if (item.id !== project.id) return item;
+          setPast((h) => [...h.slice(-24), item]);
+          setFuture([]);
+          return { ...updater(item), updatedAt: new Date().toISOString() };
+        })
+      );
+    },
+    [project.id]
+  );
 
   const handleUndo = useCallback(() => {
     setPast((h) => {
       if (h.length === 0) return h;
-      const previous = h[h.length - 1];
+      const prev = h[h.length - 1];
       setFuture((f) => [project, ...f]);
-      setProject(previous);
+      setProjects((list) => list.map((x) => (x.id === project.id ? prev : x)));
       return h.slice(0, -1);
     });
   }, [project]);
@@ -112,319 +132,350 @@ export const App: React.FC = () => {
       if (f.length === 0) return f;
       const next = f[0];
       setPast((h) => [...h, project]);
-      setProject(next);
+      setProjects((list) => list.map((x) => (x.id === project.id ? next : x)));
       return f.slice(1);
     });
   }, [project]);
 
-  // Global keyboard shortcuts (Ctrl+K, Ctrl+Z, Ctrl+Shift+Z)
+  // Global Designer Hotkeys (Webflow + Figma parity)
   useEffect(() => {
+    if (view !== 'studio') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable;
+
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'e')) {
         e.preventDefault();
         setCommandOpen((o) => !o);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-        if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') {
-          return;
-        }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inInput) {
         e.preventDefault();
         if (e.shiftKey) handleRedo();
         else handleUndo();
+        return;
+      }
+      if (inInput) return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'a') setLeftPanel((p) => (p === 'add' ? null : 'add'));
+      else if (key === 'z') setLeftPanel((p) => (p === 'navigator' ? null : 'navigator'));
+      else if (key === 'p') setLeftPanel((p) => (p === 'pages' ? null : 'pages'));
+      else if (key === 'l') setLibraryOpen(true);
+      else if (key === 'u') setLeftPanel((p) => (p === 'audits' ? null : 'audits'));
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedNodeId && mode === 'canvas') {
+        e.preventDefault();
+        commitActiveProject((prev) => ({
+          ...prev,
+          pages: prev.pages.map((pg) =>
+            pg.id === prev.activePageId ? { ...pg, nodes: deleteNodeById(pg.nodes, selectedNodeId) } : pg
+          ),
+        }));
+        setSelectedNodeId(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleUndo, handleRedo]);
+  }, [view, handleUndo, handleRedo, selectedNodeId, mode, commitActiveProject]);
 
-  const updateActivePageBlocks = useCallback(
-    (fn: (blocks: BlockInstance[]) => BlockInstance[]) => {
-      commitProject((prev) => ({
+  const updatePageNodes = useCallback(
+    (fn: (nodes: CanvasNode[]) => CanvasNode[]) => {
+      commitActiveProject((prev) => ({
         ...prev,
         pages: prev.pages.map((pg) =>
-          pg.id === prev.activePageId ? { ...pg, blocks: fn(pg.blocks) } : pg
+          pg.id === prev.activePageId ? { ...pg, nodes: fn(pg.nodes) } : pg
         ),
       }));
     },
-    [commitProject]
+    [commitActiveProject]
   );
 
-  const handleAddBlock = useCallback(
-    (templateId: string, insertIndex?: number) => {
-      const inst = createBlockInstance(templateId);
-      updateActivePageBlocks((blocks) => {
-        if (insertIndex === undefined || insertIndex < 0 || insertIndex > blocks.length) {
-          return [...blocks, inst];
-        }
-        const copy = [...blocks];
-        copy.splice(insertIndex, 0, inst);
-        return copy;
-      });
-      setSelectedBlockUid(inst.uid);
-      showToast(locale === 'uz' ? `Qo‘shildi: ${inst.label}` : `Inserted: ${inst.label}`);
+  const handleInsertNode = useCallback(
+    (node: CanvasNode, insideSelected = false) => {
+      const containerTags = new Set(['section', 'header', 'footer', 'div', 'nav']);
+      const targetParent =
+        insideSelected && selectedNode && containerTags.has(selectedNode.tag)
+          ? selectedNode.id
+          : null;
+      updatePageNodes((nodes) => insertChildIntoNode(nodes, targetParent, node));
+      setSelectedNodeId(node.id);
+      showToast(locale === 'uz' ? `Qo‘shildi: ${node.name}` : `Inserted: ${node.name}`);
     },
-    [updateActivePageBlocks, showToast, locale]
+    [selectedNode, updatePageNodes, showToast, locale]
   );
 
-  const handleUpdateBlock = (uid: string, patch: Partial<BlockInstance>) => {
-    updateActivePageBlocks((blocks) =>
-      blocks.map((b) => (b.uid === uid ? { ...b, ...patch } : b))
-    );
-  };
-
-  const handleUpdateBlockProp = (
-    uid: string,
-    key: string,
-    value: string | number | boolean
-  ) => {
-    updateActivePageBlocks((blocks) =>
-      blocks.map((b) =>
-        b.uid === uid ? { ...b, props: { ...b.props, [key]: value } } : b
-      )
-    );
-  };
-
-  const handleMoveBlock = (uid: string, dir: 'up' | 'down') => {
-    updateActivePageBlocks((blocks) => {
-      const idx = blocks.findIndex((b) => b.uid === uid);
-      if (idx < 0) return blocks;
-      const target = dir === 'up' ? idx - 1 : idx + 1;
-      if (target < 0 || target >= blocks.length) return blocks;
-      return arrayMove(blocks, idx, target);
-    });
-  };
-
-  const handleDuplicateBlock = (uid: string) => {
-    updateActivePageBlocks((blocks) => {
-      const idx = blocks.findIndex((b) => b.uid === uid);
-      if (idx < 0) return blocks;
-      const src = blocks[idx];
-      const copy: BlockInstance = {
-        ...src,
-        uid: `blk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-        props: { ...src.props },
-      };
-      const arr = [...blocks];
-      arr.splice(idx + 1, 0, copy);
-      setSelectedBlockUid(copy.uid);
-      return arr;
-    });
-  };
-
-  const handleDeleteBlock = (uid: string) => {
-    updateActivePageBlocks((blocks) => blocks.filter((b) => b.uid !== uid));
-    if (selectedBlockUid === uid) setSelectedBlockUid(null);
-  };
-
-  const handleToggleBlockHidden = (uid: string) => {
-    updateActivePageBlocks((blocks) =>
-      blocks.map((b) => (b.uid === uid ? { ...b, hidden: !b.hidden } : b))
-    );
-  };
-
-  const handleAddPage = () => {
-    const num = project.pages.length + 1;
-    const id = `page_${Date.now().toString(36)}`;
-    const newPage = {
-      id,
-      name: locale === 'uz' ? `Sahifa ${num}` : `Page ${num}`,
-      slug: `page-${num}`,
-      title: `${project.name} — Page ${num}`,
-      description: '',
-      blocks: [
-        createBlockInstance('nav-studio-glass', { brand: project.name }),
-        createBlockInstance('hero-centered-editorial'),
-        createBlockInstance('footer-fat-columns', { brand: project.name }),
-      ],
-    };
-    commitProject((prev) => ({
-      ...prev,
-      pages: [...prev.pages, newPage],
-      activePageId: id,
-    }));
-    setSelectedBlockUid(newPage.blocks[1].uid);
-  };
-
-  const handleDeletePage = (pageId: string) => {
-    if (project.pages.length <= 1) return;
-    commitProject((prev) => {
-      const rest = prev.pages.filter((p) => p.id !== pageId);
-      return {
-        ...prev,
-        pages: rest,
-        activePageId: prev.activePageId === pageId ? rest[0].id : prev.activePageId,
-      };
-    });
-  };
-
-  const handleApplyPreset = (preset: StarterSitePreset) => {
-    const freshPages = preset.pages.map((pg) => ({
-      ...pg,
-      blocks: pg.blocks.map((b) => createBlockInstance(b.templateId, b.props)),
-    }));
-    commitProject((prev) => ({
-      ...prev,
-      name: preset.name,
-      theme: { ...preset.theme },
-      pages: freshPages,
-      activePageId: freshPages[0].id,
-    }));
-    setSelectedBlockUid(freshPages[0].blocks[1]?.uid ?? freshPages[0].blocks[0]?.uid ?? null);
-    showToast(
-      locale === 'uz' ? `Shablon yuklandi: ${preset.nameUz}` : `Template loaded: ${preset.name}`
-    );
-  };
-
-  const handleUpdateTheme = (patch: Partial<SiteTheme>) => {
-    commitProject((prev) => ({ ...prev, theme: { ...prev.theme, ...patch } }));
-  };
-
-  const handleOpenPreview = () => {
-    const html = compilePageDocument(activePage, project);
-    const blob = new Blob([html], { type: 'text/html' });
-    const url = URL.createObjectURL(blob);
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
-  const handleDragStart = (event: DragStartEvent) => {
-    const data = event.active.data.current as { fromLibrary?: boolean; templateId?: string } | undefined;
-    if (data?.fromLibrary && data.templateId) {
-      const tpl = getBlockTemplate(data.templateId);
-      setIsDraggingFromLib(true);
-      setActiveDragLabel(tpl ? (locale === 'uz' ? tpl.nameUz : tpl.name) : data.templateId);
-    } else {
-      const blk = activePage.blocks.find((b) => b.uid === event.active.id);
-      setIsDraggingFromLib(false);
-      setActiveDragLabel(blk?.label ?? null);
-    }
-  };
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    const data = active.data.current as { fromLibrary?: boolean; templateId?: string } | undefined;
-
-    setIsDraggingFromLib(false);
-    setActiveDragLabel(null);
-
-    if (!over) return;
-
-    if (data?.fromLibrary && data.templateId) {
-      if (over.id === 'canvas-artboard-drop') {
-        handleAddBlock(data.templateId);
-      } else {
-        const overIdx = activePage.blocks.findIndex((b) => b.uid === over.id);
-        handleAddBlock(data.templateId, overIdx >= 0 ? overIdx : undefined);
-      }
-      return;
-    }
-
-    if (active.id !== over.id) {
-      updateActivePageBlocks((blocks) => {
-        const oldIdx = blocks.findIndex((b) => b.uid === active.id);
-        const newIdx = blocks.findIndex((b) => b.uid === over.id);
-        if (oldIdx < 0 || newIdx < 0) return blocks;
-        return arrayMove(blocks, oldIdx, newIdx);
+  const handleInsertBlueprint = useCallback(
+    (blueprintId: string) => {
+      const node = buildBlueprintNode(blueprintId, {
+        stylePreset: 'cyber',
+        accent: project.theme.accent,
+        mode: project.theme.mode,
+        density: 'balanced',
+        radius: project.theme.radius,
+        fontPair: 'geist',
       });
-    }
-  };
+      if (node) handleInsertNode(node, false);
+    },
+    [project.theme, handleInsertNode]
+  );
 
+  // STAGE 1: ENTRY / AUTH PORTAL ("Kirish joyi")
+  if (view === 'entry' || !user) {
+    return (
+      <EntryPortal
+        locale={locale}
+        onToggleLocale={() => setLocale((l) => (l === 'uz' ? 'en' : 'uz'))}
+        onEnter={(profile) => {
+          localStorage.setItem(USER_KEY, JSON.stringify(profile));
+          setUser(profile);
+          setView('dashboard');
+        }}
+      />
+    );
+  }
+
+  // STAGE 2: PROJECT HUB DASHBOARD ("Loyihalar markazi")
+  if (view === 'dashboard') {
+    return (
+      <ProjectDashboard
+        locale={locale}
+        user={user}
+        projects={projects}
+        onToggleLocale={() => setLocale((l) => (l === 'uz' ? 'en' : 'uz'))}
+        onLogout={() => {
+          localStorage.removeItem(USER_KEY);
+          setUser(null);
+          setView('entry');
+        }}
+        onOpenProject={(projId) => {
+          setActiveProjectId(projId);
+          setPast([]);
+          setFuture([]);
+          const target = projects.find((p) => p.id === projId);
+          setSelectedNodeId(target?.pages[0]?.nodes[1]?.id ?? target?.pages[0]?.nodes[0]?.id ?? null);
+          setMode('canvas');
+          setView('studio');
+        }}
+        onCreateProject={(preset: StarterSitePreset, customName?: string) => {
+          const created = createProjectFromPreset(preset, customName);
+          setProjects((prev) => [created, ...prev]);
+          setActiveProjectId(created.id);
+          setSelectedNodeId(created.pages[0]?.nodes[1]?.id ?? created.pages[0]?.nodes[0]?.id ?? null);
+          setMode('canvas');
+          setView('studio');
+        }}
+        onDuplicateProject={(projId) => {
+          const src = projects.find((p) => p.id === projId);
+          if (!src) return;
+          const copy: SiteProject = {
+            ...JSON.parse(JSON.stringify(src)),
+            id: uid('proj'),
+            name: `${src.name} (Copy)`,
+            tenantId: `tnt_ethith_${Math.floor(1000 + Math.random() * 8999)}`,
+            updatedAt: new Date().toISOString(),
+          };
+          setProjects((prev) => [copy, ...prev]);
+        }}
+        onDeleteProject={(projId) => {
+          if (projects.length <= 1) return;
+          setProjects((prev) => prev.filter((p) => p.id !== projId));
+        }}
+      />
+    );
+  }
+
+  // STAGE 3: FULL WEBFLOW + FIGMA STUDIO DESIGNER
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#07090D] text-[#EDF1F7]">
       <TopBar
+        user={user}
         projectName={project.name}
         tenantId={project.tenantId}
         mode={mode}
         locale={locale}
         canUndo={past.length > 0}
         canRedo={future.length > 0}
+        onBackToDashboard={() => setView('dashboard')}
         onModeChange={setMode}
-        onProjectNameChange={(name) => commitProject((p) => ({ ...p, name }))}
+        onProjectNameChange={(name) => commitActiveProject((p) => ({ ...p, name }))}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onToggleLocale={() => setLocale((l) => (l === 'uz' ? 'en' : 'uz'))}
+        onOpenLibrary={() => setLibraryOpen(true)}
         onOpenCommand={() => setCommandOpen(true)}
-        onOpenPreview={handleOpenPreview}
+        onOpenPreview={() => {
+          const html = compilePageDocument(activePage, project);
+          const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+          window.open(url, '_blank', 'noopener,noreferrer');
+        }}
         onDownloadZip={() => downloadSiteZip(project)}
         onOpenPublish={() => setPublishOpen(true)}
       />
 
       {mode === 'canvas' && (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-        >
-          <div className="flex-1 flex min-h-0 overflow-hidden">
-            <LeftDock
-              locale={locale}
-              pages={project.pages}
-              activePageId={project.activePageId}
-              blocks={activePage.blocks}
-              selectedBlockUid={selectedBlockUid}
-              onAddBlock={(id) => handleAddBlock(id)}
-              onSelectBlock={(uid) => setSelectedBlockUid(uid)}
-              onToggleBlockHidden={handleToggleBlockHidden}
-              onDeleteBlock={handleDeleteBlock}
-              onSelectPage={(pageId) => {
-                setProject((p) => ({ ...p, activePageId: pageId }));
-                const pg = project.pages.find((x) => x.id === pageId);
-                setSelectedBlockUid(pg?.blocks[0]?.uid ?? null);
-              }}
-              onAddPage={handleAddPage}
-              onDeletePage={handleDeletePage}
-              onApplyPreset={handleApplyPreset}
-            />
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          <WebflowLeftRail
+            locale={locale}
+            activePanel={leftPanel}
+            pages={project.pages}
+            activePage={activePage}
+            theme={project.theme}
+            selectedNodeId={selectedNodeId}
+            onChangePanel={setLeftPanel}
+            onOpenLibraryModal={() => setLibraryOpen(true)}
+            onInsertNode={handleInsertNode}
+            onSelectNode={setSelectedNodeId}
+            onToggleHideNode={(id) =>
+              updatePageNodes((nodes) =>
+                updateNodeById(nodes, id, (n) => ({ ...n, hidden: !n.hidden }))
+              )
+            }
+            onDeleteNode={(id) => {
+              updatePageNodes((nodes) => deleteNodeById(nodes, id));
+              if (selectedNodeId === id) setSelectedNodeId(null);
+            }}
+            onSelectPage={(pgId) => {
+              commitActiveProject((p) => ({ ...p, activePageId: pgId }));
+              const pg = project.pages.find((x) => x.id === pgId);
+              setSelectedNodeId(pg?.nodes[0]?.id ?? null);
+            }}
+            onAddPage={() => {
+              const num = project.pages.length + 1;
+              const id = uid('page');
+              const hero = buildBlueprintNode('os-hero-meraki-center', {
+                stylePreset: 'cyber',
+                accent: project.theme.accent,
+                mode: project.theme.mode,
+                density: 'balanced',
+                radius: project.theme.radius,
+                fontPair: 'geist',
+              });
+              const newPage: SitePage = {
+                id,
+                name: locale === 'uz' ? `Sahifa ${num}` : `Page ${num}`,
+                slug: `page-${num}`,
+                title: `${project.name} — Page ${num}`,
+                description: '',
+                nodes: hero ? [hero] : [],
+              };
+              commitActiveProject((p) => ({
+                ...p,
+                pages: [...p.pages, newPage],
+                activePageId: id,
+              }));
+              setSelectedNodeId(hero?.id ?? null);
+            }}
+            onDeletePage={(pgId) => {
+              if (project.pages.length <= 1) return;
+              commitActiveProject((p) => {
+                const rest = p.pages.filter((x) => x.id !== pgId);
+                return {
+                  ...p,
+                  pages: rest,
+                  activePageId: p.activePageId === pgId ? rest[0].id : p.activePageId,
+                };
+              });
+            }}
+            onUpdatePageMeta={(pgId, patch) =>
+              commitActiveProject((p) => ({
+                ...p,
+                pages: p.pages.map((pg) => (pg.id === pgId ? { ...pg, ...patch } : pg)),
+              }))
+            }
+            onUpdateTheme={(patch: Partial<SiteTheme>) =>
+              commitActiveProject((p) => ({ ...p, theme: { ...p.theme, ...patch } }))
+            }
+          />
 
-            <CanvasWorkspace
-              locale={locale}
-              pageName={activePage.name}
-              pageSlug={activePage.slug}
-              blocks={activePage.blocks}
-              theme={project.theme}
-              pdfSheet={project.pdfSheet}
-              selectedBlockUid={selectedBlockUid}
-              isDraggingFromLib={isDraggingFromLib}
-              onSelectBlock={setSelectedBlockUid}
-              onMoveBlock={handleMoveBlock}
-              onDuplicateBlock={handleDuplicateBlock}
-              onDeleteBlock={handleDeleteBlock}
-            />
+          <FigmaCanvas
+            locale={locale}
+            pageId={activePage.id}
+            pageName={activePage.name}
+            pageSlug={activePage.slug}
+            nodes={activePage.nodes}
+            theme={project.theme}
+            comments={project.comments}
+            selectedNodeId={selectedNodeId}
+            authorName={user.name}
+            onSelectNode={setSelectedNodeId}
+            onInlineTextChange={(id, text) =>
+              updatePageNodes((nodes) => updateNodeById(nodes, id, (n) => ({ ...n, text })))
+            }
+            onMoveNode={(id, dir) => updatePageNodes((nodes) => moveNodeSibling(nodes, id, dir))}
+            onDuplicateNode={(id) => {
+              const res = duplicateNodeById(activePage.nodes, id);
+              updatePageNodes(() => res.next);
+              if (res.newId) setSelectedNodeId(res.newId);
+            }}
+            onDeleteNode={(id) => {
+              updatePageNodes((nodes) => deleteNodeById(nodes, id));
+              if (selectedNodeId === id) setSelectedNodeId(null);
+            }}
+            onInsertNode={handleInsertNode}
+            onAddComment={(x, y, text) =>
+              commitActiveProject((p) => ({
+                ...p,
+                comments: [
+                  ...p.comments,
+                  {
+                    id: uid('cmt'),
+                    pageId: activePage.id,
+                    x,
+                    y,
+                    author: user.name,
+                    text,
+                    resolved: false,
+                    createdAt: new Date().toISOString(),
+                  },
+                ],
+              }))
+            }
+            onResolveComment={(cmtId) =>
+              commitActiveProject((p) => ({
+                ...p,
+                comments: p.comments.map((c) => (c.id === cmtId ? { ...c, resolved: true } : c)),
+              }))
+            }
+          />
 
-            <RightInspector
-              locale={locale}
-              selectedBlock={selectedBlock}
-              theme={project.theme}
-              pdfSheet={project.pdfSheet}
-              onUpdateBlock={handleUpdateBlock}
-              onUpdateBlockProp={handleUpdateBlockProp}
-              onUpdateTheme={handleUpdateTheme}
-            />
-          </div>
-
-          <DragOverlay dropAnimation={null}>
-            {activeDragLabel && (
-              <div className="px-3 py-2 bg-[#0B0E14] border border-[#00E5FF] rounded shadow-2xl text-xs font-mono text-[#00E5FF] flex items-center gap-2">
-                <span className="w-2 h-2 bg-[#00E5FF]" />
-                <span>{activeDragLabel}</span>
-              </div>
-            )}
-          </DragOverlay>
-        </DndContext>
+          <WebflowStyleInspector
+            locale={locale}
+            node={selectedNode}
+            theme={project.theme}
+            onUpdateNode={(id, patch) =>
+              updatePageNodes((nodes) => updateNodeById(nodes, id, (n) => ({ ...n, ...patch })))
+            }
+            onUpdateStyle={(id, stylePatch: Partial<ElementStyle>) =>
+              updatePageNodes((nodes) =>
+                updateNodeById(nodes, id, (n) => ({ ...n, style: { ...n.style, ...stylePatch } }))
+              )
+            }
+            onInsertChild={(parentId, child) => {
+              updatePageNodes((nodes) => insertChildIntoNode(nodes, parentId, child));
+              setSelectedNodeId(child.id);
+            }}
+            onDeleteNode={(id) => {
+              updatePageNodes((nodes) => deleteNodeById(nodes, id));
+              if (selectedNodeId === id) setSelectedNodeId(null);
+            }}
+          />
+        </div>
       )}
 
       {mode === 'pdf' && (
         <PdfOverlayWorkspace
           locale={locale}
           sheet={project.pdfSheet}
-          onChangeSheet={(pdfSheet) => commitProject((p) => ({ ...p, pdfSheet }))}
+          onChangeSheet={(pdfSheet) => commitActiveProject((p) => ({ ...p, pdfSheet }))}
           onEmbedToCanvas={() => {
             setMode('canvas');
-            const already = activePage.blocks.find((b) => b.templateId === 'edtech-pdf-embed');
+            const already = activePage.nodes.find((n) => n.interactiveWidget === 'pdf-embed');
             if (already) {
-              setSelectedBlockUid(already.uid);
-              showToast(locale === 'uz' ? 'PDF modul sahifada yangilandi' : 'PDF block synced on page');
+              setSelectedNodeId(already.id);
+              showToast(locale === 'uz' ? 'PDF modul sahifada yangilandi' : 'PDF sheet synced');
             } else {
-              handleAddBlock('edtech-pdf-embed');
+              handleInsertBlueprint('os-edtech-pdf');
             }
           }}
         />
@@ -434,7 +485,7 @@ export const App: React.FC = () => {
         <DataEngineWorkspace
           locale={locale}
           project={project}
-          onChangeProject={(patch) => commitProject((p) => ({ ...p, ...patch }))}
+          onChangeProject={(patch) => commitActiveProject((p) => ({ ...p, ...patch }))}
         />
       )}
 
@@ -442,11 +493,20 @@ export const App: React.FC = () => {
         <RbacWebhooksWorkspace
           locale={locale}
           project={project}
-          onChangeProject={(patch) => commitProject((p) => ({ ...p, ...patch }))}
+          onChangeProject={(patch) => commitActiveProject((p) => ({ ...p, ...patch }))}
         />
       )}
 
       {mode === 'code' && <CodeStudioWorkspace locale={locale} project={project} />}
+
+      <OpenSourceLibraryModal
+        open={libraryOpen}
+        locale={locale}
+        initialAccent={project.theme.accent}
+        initialMode={project.theme.mode}
+        onClose={() => setLibraryOpen(false)}
+        onInsertNode={(node) => handleInsertNode(node, false)}
+      />
 
       {publishOpen && (
         <PublishModal
@@ -454,8 +514,9 @@ export const App: React.FC = () => {
           project={project}
           onClose={() => setPublishOpen(false)}
           onImportProjectJson={(imported) => {
-            setProject(imported);
-            showToast(locale === 'uz' ? 'Loyiha yuklandi' : 'Project loaded');
+            setProjects((list) => [imported, ...list]);
+            setActiveProjectId(imported.id);
+            showToast(locale === 'uz' ? 'Loyiha yuklandi' : 'Project imported');
           }}
         />
       )}
@@ -465,7 +526,8 @@ export const App: React.FC = () => {
         locale={locale}
         onClose={() => setCommandOpen(false)}
         onSwitchMode={setMode}
-        onAddBlock={(id) => handleAddBlock(id)}
+        onOpenLibrary={() => setLibraryOpen(true)}
+        onInsertBlueprint={handleInsertBlueprint}
         onOpenPublish={() => setPublishOpen(true)}
       />
 

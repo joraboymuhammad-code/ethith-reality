@@ -1,43 +1,11 @@
-import { BlockInstance, PdfSheetProject, SitePage, SiteProject, SiteTheme } from '../types/studio';
-import { getBlockTemplate } from '../data/blockLibrary';
-
-export function renderBlockHtml(block: BlockInstance, theme: SiteTheme, pdfSheet?: PdfSheetProject): string {
-  if (block.hidden) return '';
-  if (block.customHtmlOverride && block.customHtmlOverride.trim().length > 0) {
-    return block.customHtmlOverride;
-  }
-  const tpl = getBlockTemplate(block.templateId);
-  if (!tpl) {
-    return `<!-- Unknown block template: ${block.templateId} -->`;
-  }
-  let html = tpl.renderHtml(block.props, theme);
-
-  // Inject live configured PDF overlay interactive HTML when rendering edtech-pdf-embed
-  if (block.templateId === 'edtech-pdf-embed' && pdfSheet && pdfSheet.items.length > 0) {
-    const overlaySnippet = buildPdfInteractiveEmbed(pdfSheet, theme);
-    html = html.replace(
-      /<div data-ethith-pdf-mount[\s\S]*?<\/div>\s*<\/div>\s*<\/section>/,
-      `<div data-ethith-pdf-mount>${overlaySnippet}</div>\n  </div>\n</section>`
-    );
-  }
-
-  const paddingClass =
-    block.paddingY === 'compact' ? 'py-0' : block.paddingY === 'spacious' ? 'py-6' : '';
-  const extra = [paddingClass, block.customClasses].filter(Boolean).join(' ').trim();
-  const animAttr = block.animation && block.animation !== 'none' ? ` data-ethith-anim="${block.animation}"` : '';
-
-  if (extra || animAttr) {
-    return `<div class="${extra}"${animAttr}>\n${html}\n</div>`;
-  }
-  return html;
-}
+import { CanvasNode, PdfSheetProject, SitePage, SiteProject, SiteTheme } from '../types/studio';
+import { elementStyleToInlineCss } from './nodeTree';
 
 function escHtml(v: string): string {
   return v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 export function buildPdfInteractiveEmbed(pdfSheet: PdfSheetProject, theme: SiteTheme): string {
-  const isDark = theme.mode === 'dark';
   const itemsMarkup = pdfSheet.items
     .map((item) => {
       const style = `left:${item.x}%;top:${item.y}%;width:${item.width}%;height:${item.height}%;`;
@@ -70,34 +38,70 @@ export function buildPdfInteractiveEmbed(pdfSheet: PdfSheetProject, theme: SiteT
     .join('\n      ');
 
   return `<div class="space-y-3" data-pdf-runtime>
-  <div class="relative w-full aspect-[16/10] ${
-    isDark ? 'bg-slate-100 text-slate-900' : 'bg-slate-50 text-slate-900'
-  } border border-slate-300 overflow-hidden p-8 select-none">
-    <div class="text-xs font-mono uppercase text-slate-500">ETHITH INTERACTIVE PDF SHEET // ${escHtml(
-      pdfSheet.fileName
-    )}</div>
+  <div class="relative w-full aspect-[16/10] bg-slate-50 text-slate-900 border border-slate-300 overflow-hidden p-8 select-none">
+    <div class="text-xs font-mono uppercase text-slate-500">ETHITH INTERACTIVE PDF SHEET // ${escHtml(pdfSheet.fileName)}</div>
     <h3 class="text-xl font-bold mt-2">${escHtml(pdfSheet.title)}</h3>
     <p class="text-sm text-slate-600 mt-4">1. She usually _____________________ English every morning before class.</p>
     <p class="text-sm text-slate-600 mt-6">2. They have _____________________ the architecture blueprint on time.</p>
-    <p class="text-sm text-slate-600 mt-8">3. Circle the correct option or mark X on the incorrect statement:</p>
-    <div class="mt-4 flex gap-16 text-sm font-semibold text-slate-800 pl-6">
-      <span>(A) Clean Tailwind Output</span>
-      <span>(B) Heavy Legacy Plugins</span>
-    </div>
     ${itemsMarkup}
   </div>
   <div class="flex items-center justify-between">
-    <button type="button" onclick="(function(btn){var root=btn.closest('[data-pdf-runtime]');var ins=root.querySelectorAll('input[data-pdf-answer]');var ok=0;ins.forEach(function(el){var exp=(el.dataset.pdfAnswer||'').trim().toLowerCase();var match=!exp||el.value.trim().toLowerCase()===exp;el.style.borderColor=match?'#22c55e':'#ef4444';if(match)ok++;});root.querySelector('[data-pdf-score]').textContent='Natija: '+ok+' / '+ins.length;})(this)" class="px-4 py-2 text-xs font-semibold text-slate-950 rounded" style="background:${
-      theme.accent
-    }">PDF Mashqni Tekshirish</button>
+    <button type="button" onclick="(function(btn){var root=btn.closest('[data-pdf-runtime]');var ins=root.querySelectorAll('input[data-pdf-answer]');var ok=0;ins.forEach(function(el){var exp=(el.dataset.pdfAnswer||'').trim().toLowerCase();var match=!exp||el.value.trim().toLowerCase()===exp;el.style.borderColor=match?'#22c55e':'#ef4444';if(match)ok++;});root.querySelector('[data-pdf-score]').textContent='Natija: '+ok+' / '+ins.length;})(this)" class="px-4 py-2 text-xs font-semibold text-slate-950 rounded" style="background:${theme.accent}">PDF Mashqni Tekshirish</button>
     <span data-pdf-score class="text-xs font-mono" style="color:${theme.accent}"></span>
   </div>
 </div>`;
 }
 
+export function serializeNodeToHtml(
+  node: CanvasNode,
+  theme: SiteTheme,
+  pdfSheet?: PdfSheetProject,
+  depth = 1
+): string {
+  if (node.hidden) return '';
+  const pad = '  '.repeat(depth);
+  const inlineCss = elementStyleToInlineCss(node.style);
+  const attrs: string[] = [];
+  if (node.className) attrs.push(`class="${escHtml(node.className)}"`);
+  if (inlineCss) attrs.push(`style="${escHtml(inlineCss)}"`);
+  if (node.animation && node.animation !== 'none') attrs.push(`data-ethith-anim="${node.animation}"`);
+  if (node.tag === 'a') attrs.push(`href="${escHtml(node.href || '#')}"`);
+  if (node.tag === 'img') {
+    attrs.push(`src="${escHtml(node.src || '')}"`);
+    attrs.push(`alt="${escHtml(node.alt || node.name)}"`);
+    attrs.push('loading="lazy"');
+    return `${pad}<img ${attrs.join(' ')} />`;
+  }
+  if (node.tag === 'input') {
+    attrs.push(`placeholder="${escHtml(node.placeholder || '')}"`);
+    return `${pad}<input ${attrs.join(' ')} />`;
+  }
+  if (node.tag === 'audio') {
+    attrs.push('controls preload="none"');
+    return `${pad}<audio ${attrs.join(' ')}><source src="${escHtml(node.src || '')}" type="audio/mpeg" /></audio>`;
+  }
+
+  const openTag = attrs.length > 0 ? `<${node.tag} ${attrs.join(' ')}>` : `<${node.tag}>`;
+
+  if (node.interactiveWidget === 'pdf-embed' && pdfSheet) {
+    const pdfHtml = buildPdfInteractiveEmbed(pdfSheet, theme);
+    return `${pad}${openTag}\n${pad}  <div class="max-w-5xl mx-auto">${pdfHtml}</div>\n${pad}</${node.tag}>`;
+  }
+
+  const childrenHtml = (node.children ?? [])
+    .map((ch) => serializeNodeToHtml(ch, theme, pdfSheet, depth + 1))
+    .filter(Boolean)
+    .join('\n');
+
+  if (childrenHtml) {
+    return `${pad}${openTag}\n${childrenHtml}\n${pad}</${node.tag}>`;
+  }
+  return `${pad}${openTag}${escHtml(node.text ?? '')}</${node.tag}>`;
+}
+
 export function compilePageDocument(page: SitePage, project: SiteProject): string {
-  const bodyBlocks = page.blocks
-    .map((b) => renderBlockHtml(b, project.theme, project.pdfSheet))
+  const bodyNodes = page.nodes
+    .map((n) => serializeNodeToHtml(n, project.theme, project.pdfSheet, 1))
     .filter(Boolean)
     .join('\n\n');
 
@@ -114,21 +118,21 @@ export function compilePageDocument(page: SitePage, project: SiteProject): strin
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
   <style>
+    * { box-sizing: border-box; }
     body { font-family: 'Geist', system-ui, sans-serif; margin: 0; background: ${
-      isDark ? '#0B0E14' : '#FFFFFF'
+      isDark ? '#0A0D14' : '#FFFFFF'
     }; color: ${isDark ? '#EDF1F7' : '#0F172A'}; }
-    .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    img { object-fit: cover; display: block; }
+    button, a { cursor: pointer; text-decoration: none; }
     [data-ethith-anim] { opacity: 0; transform: translateY(14px); transition: opacity 420ms cubic-bezier(0.23,1,0.32,1), transform 420ms cubic-bezier(0.23,1,0.32,1); }
-    [data-ethith-anim="scale-in"] { transform: scale(0.96); }
-    [data-ethith-anim="slide-left"] { transform: translateX(18px); }
     [data-ethith-anim].is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { [data-ethith-anim] { opacity: 1; transform: none; transition: none; } }
   </style>
 </head>
 <body>
-${bodyBlocks}
+${bodyNodes}
   <script>
     (function(){
       var els = document.querySelectorAll('[data-ethith-anim]');

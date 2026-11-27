@@ -1,14 +1,26 @@
 export type WorkspaceMode = 'canvas' | 'pdf' | 'data' | 'rbac' | 'code';
 export type Locale = 'uz' | 'en';
-export type ViewportDevice = 'desktop' | 'tablet' | 'mobile';
+export type ViewportDevice = 'desktop' | 'tablet' | 'mobile-l' | 'mobile';
+export type CanvasTool = 'select' | 'pan' | 'section' | 'box' | 'text' | 'button' | 'image' | 'comment';
+export type LeftRailPanel =
+  | 'add'
+  | 'navigator'
+  | 'pages'
+  | 'libraries'
+  | 'variables'
+  | 'assets'
+  | 'audits'
+  | null;
 
 export type BlockCategory =
   | 'navigation'
   | 'hero'
   | 'features'
   | 'commerce'
+  | 'pricing'
   | 'edtech'
   | 'saas'
+  | 'testimonials'
   | 'forms'
   | 'footer';
 
@@ -17,42 +29,155 @@ export type BlockSourceLibrary =
   | 'Flowbite'
   | 'Meraki UI'
   | 'Tailblocks'
+  | 'HyperUI'
+  | 'DaisyUI'
+  | 'Preline UI'
   | 'HTMLRev'
+  | 'FreeFrontend'
   | 'ETHITH EdTech';
 
-export type BlockVariantStyle = 'cyber' | 'minimal' | 'editorial' | 'glass';
+export type ParametricStylePreset =
+  | 'cyber'
+  | 'minimal'
+  | 'editorial'
+  | 'glass'
+  | 'brutal'
+  | 'fintech';
 
-export interface BlockPropSchema {
-  key: string;
-  label: string;
-  labelUz: string;
-  type: 'text' | 'textarea' | 'color' | 'select' | 'number' | 'boolean' | 'url';
-  options?: { value: string; label: string }[];
+export type ParametricDensity = 'compact' | 'balanced' | 'spacious' | 'editorial';
+export type ParametricFontPair = 'geist' | 'serif' | 'display' | 'mono';
+
+export interface ParametricConfig {
+  stylePreset: ParametricStylePreset;
+  accent: string;
+  mode: 'dark' | 'light';
+  density: ParametricDensity;
+  radius: 'sharp' | 'rounded' | 'pill';
+  fontPair: ParametricFontPair;
 }
 
-export interface BlockTemplate {
+export interface ElementStyle {
+  display?: 'block' | 'flex' | 'grid' | 'inline-flex' | 'none';
+  flexDirection?: 'row' | 'column';
+  justifyContent?: 'flex-start' | 'center' | 'flex-end' | 'space-between';
+  alignItems?: 'stretch' | 'flex-start' | 'center' | 'flex-end';
+  flexWrap?: 'nowrap' | 'wrap';
+  gap?: string;
+  gridCols?: string;
+
+  marginTop?: string;
+  marginRight?: string;
+  marginBottom?: string;
+  marginLeft?: string;
+
+  paddingTop?: string;
+  paddingRight?: string;
+  paddingBottom?: string;
+  paddingLeft?: string;
+
+  width?: string;
+  height?: string;
+  maxWidth?: string;
+  minHeight?: string;
+
+  position?: 'static' | 'relative' | 'absolute' | 'sticky';
+  top?: string;
+  right?: string;
+  bottom?: string;
+  left?: string;
+  zIndex?: string;
+  overflow?: 'visible' | 'hidden' | 'auto';
+
+  fontFamily?: string;
+  fontSize?: string;
+  fontWeight?: string;
+  lineHeight?: string;
+  letterSpacing?: string;
+  textAlign?: 'left' | 'center' | 'right' | 'justify';
+  color?: string;
+  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  textDecoration?: 'none' | 'underline' | 'line-through';
+
+  backgroundColor?: string;
+  backgroundGradient?: string;
+  backgroundImage?: string;
+  opacity?: string;
+
+  borderWidth?: string;
+  borderStyle?: 'none' | 'solid' | 'dashed';
+  borderColor?: string;
+  borderRadius?: string;
+  borderTopLeftRadius?: string;
+  borderTopRightRadius?: string;
+  borderBottomRightRadius?: string;
+  borderBottomLeftRadius?: string;
+
+  boxShadow?: string;
+  backdropFilter?: string;
+  filter?: string;
+  rotate?: string;
+  scale?: string;
+  translateX?: string;
+  translateY?: string;
+}
+
+export type CanvasTag =
+  | 'section'
+  | 'header'
+  | 'footer'
+  | 'div'
+  | 'nav'
+  | 'h1'
+  | 'h2'
+  | 'h3'
+  | 'p'
+  | 'span'
+  | 'a'
+  | 'button'
+  | 'img'
+  | 'input'
+  | 'textarea'
+  | 'audio';
+
+export interface CanvasNode {
+  id: string;
+  tag: CanvasTag;
+  name: string;
+  text?: string;
+  href?: string;
+  src?: string;
+  alt?: string;
+  placeholder?: string;
+  className?: string;
+  style: ElementStyle;
+  hoverStyle?: Partial<ElementStyle>;
+  animation?: 'none' | 'fade-up' | 'scale-in' | 'slide-left';
+  hidden?: boolean;
+  locked?: boolean;
+  sourceLibrary?: BlockSourceLibrary;
+  interactiveWidget?: 'pdf-embed' | 'quiz-check' | 'contact-form';
+  children?: CanvasNode[];
+}
+
+export interface CanvasComment {
+  id: string;
+  pageId: string;
+  x: number; // px on artboard
+  y: number; // px on artboard
+  author: string;
+  text: string;
+  resolved: boolean;
+  createdAt: string;
+}
+
+export interface BlockBlueprint {
   id: string;
   name: string;
   nameUz: string;
   category: BlockCategory;
   source: BlockSourceLibrary;
-  description: string;
-  descriptionUz: string;
-  defaultProps: Record<string, string | number | boolean>;
-  propSchema: BlockPropSchema[];
-  renderHtml: (props: Record<string, string | number | boolean>, theme: SiteTheme) => string;
-}
-
-export interface BlockInstance {
-  uid: string;
-  templateId: string;
-  label: string;
-  props: Record<string, string | number | boolean>;
-  customClasses: string;
-  customHtmlOverride?: string;
-  hidden?: boolean;
-  animation: 'none' | 'fade-up' | 'scale-in' | 'slide-left';
-  paddingY: 'compact' | 'normal' | 'spacious';
+  tags: string[];
+  build: (cfg: ParametricConfig) => CanvasNode;
 }
 
 export interface SitePage {
@@ -61,12 +186,13 @@ export interface SitePage {
   slug: string;
   title: string;
   description: string;
-  blocks: BlockInstance[];
+  nodes: CanvasNode[];
 }
 
 export interface SiteTheme {
   mode: 'dark' | 'light';
   accent: string;
+  secondaryAccent: string;
   surface: string;
   radius: 'sharp' | 'rounded' | 'pill';
   fontFamily: string;
@@ -76,10 +202,10 @@ export interface PdfOverlayItem {
   id: string;
   pageNumber: number;
   type: 'input' | 'circle' | 'cross' | 'check' | 'audio';
-  x: number; // percentage 0..100
-  y: number; // percentage 0..100
-  width: number; // percentage
-  height: number; // percentage
+  x: number;
+  y: number;
+  width: number;
+  height: number;
   label: string;
   placeholder?: string;
   expectedAnswer?: string;
@@ -104,7 +230,6 @@ export interface CollectionField {
   type: FieldType;
   required: boolean;
   unique: boolean;
-  relationTarget?: string;
 }
 
 export interface DataCollection {
@@ -140,16 +265,26 @@ export interface SiteProject {
   id: string;
   tenantId: string;
   name: string;
+  category: string;
   domain: string;
   dbEngine: 'postgresql' | 'sqlite';
   theme: SiteTheme;
   pages: SitePage[];
   activePageId: string;
+  comments: CanvasComment[];
   pdfSheet: PdfSheetProject;
   collections: DataCollection[];
   rbac: Record<RoleId, Record<string, RolePermission>>;
   integrations: WebhookIntegration[];
   updatedAt: string;
+}
+
+export interface UserProfile {
+  name: string;
+  email: string;
+  role: RoleId;
+  githubUser?: string;
+  avatarInitials: string;
 }
 
 export interface StarterSitePreset {
@@ -159,6 +294,8 @@ export interface StarterSitePreset {
   category: string;
   descriptionUz: string;
   descriptionEn: string;
-  theme: SiteTheme;
-  pages: SitePage[];
+  accent: string;
+  mode: 'dark' | 'light';
+  blueprintIds: string[];
+  stylePreset: ParametricStylePreset;
 }

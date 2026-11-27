@@ -1,25 +1,6 @@
-import { BlockInstance, SiteProject, StarterSitePreset } from '../types/studio';
-import { getBlockTemplate } from './blockLibrary';
-
-export function createBlockInstance(
-  templateId: string,
-  propOverrides?: Record<string, string | number | boolean>
-): BlockInstance {
-  const tpl = getBlockTemplate(templateId);
-  const uid = `blk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-  return {
-    uid,
-    templateId,
-    label: tpl?.nameUz ?? templateId,
-    props: {
-      ...(tpl?.defaultProps ?? {}),
-      ...(propOverrides ?? {}),
-    },
-    customClasses: '',
-    animation: 'fade-up',
-    paddingY: 'normal',
-  };
-}
+import { ParametricConfig, SiteProject, StarterSitePreset } from '../types/studio';
+import { buildBlueprintNode } from './openSourceLibrary';
+import { uid } from '../utils/nodeTree';
 
 export const STARTER_PRESETS: StarterSitePreset[] = [
   {
@@ -27,180 +8,179 @@ export const STARTER_PRESETS: StarterSitePreset[] = [
     name: 'ETHITH EdTech Academy',
     nameUz: 'EdTech Akademiya + PDF Darslik',
     category: 'EdTech',
-    descriptionUz: 'Interaktiv mashq, audio pleer, PDF overlay va Click/Payme tariflari bilan tayyor ta’lim platformasi.',
-    descriptionEn: 'Complete academy with interactive fill-in exercises, audio lessons, PDF overlay, and pricing.',
-    theme: {
-      mode: 'dark',
-      accent: '#00E5FF',
-      surface: '#0B0E14',
-      radius: 'rounded',
-      fontFamily: 'Geist',
-    },
-    pages: [
-      {
-        id: 'page-home',
-        name: 'Bosh sahifa',
-        slug: 'index',
-        title: 'ETHITH Academy — Interaktiv Ta’lim Platformasi',
-        description: 'Zamonaviy onlayn ta’lim, PDF overlay va jonli testlar.',
-        blocks: [
-          createBlockInstance('nav-studio-glass', { brand: 'ETHITH Academy' }),
-          createBlockInstance('hero-cyber-split', {
-            headline: 'Interaktiv ta’limning yangi avlodi',
-            subheadline:
-              'PDF darsliklar ustida jonli mashqlar, audio listening modullari va 24/7 Telegram nazorat tizimi bitta tez platformada.',
-            primaryCta: 'Bepul darsni boshlash',
-            secondaryCta: 'Kurslarni ko‘rish',
-          }),
-          createBlockInstance('saas-stats-strip'),
-          createBlockInstance('edtech-interactive-exercise'),
-          createBlockInstance('edtech-audio-player'),
-          createBlockInstance('edtech-pdf-embed'),
-          createBlockInstance('commerce-pricing-tiers'),
-          createBlockInstance('form-contact-webhook'),
-          createBlockInstance('footer-fat-columns', { brand: 'ETHITH Academy' }),
-        ],
-      },
-      {
-        id: 'page-login',
-        name: 'Kirish',
-        slug: 'login',
-        title: 'Kabinetga kirish — ETHITH Academy',
-        description: 'O‘quvchi va o‘qituvchi kabineti.',
-        blocks: [
-          createBlockInstance('nav-studio-glass', { brand: 'ETHITH Academy' }),
-          createBlockInstance('form-auth-portal'),
-          createBlockInstance('footer-fat-columns', { brand: 'ETHITH Academy' }),
-        ],
-      },
+    descriptionUz: 'Interaktiv PDF darslik, audio listening, statistika va Click/Payme tariflari bilan tayyor ta’lim sayti.',
+    descriptionEn: 'Complete academy with interactive PDF sheets, audio listening, KPIs, and Click/Payme pricing.',
+    accent: '#00E5FF',
+    mode: 'dark',
+    stylePreset: 'cyber',
+    blueprintIds: [
+      'os-nav-shadcn',
+      'os-hero-split',
+      'os-saas-stats',
+      'os-edtech-pdf',
+      'os-edtech-audio',
+      'os-pricing-tiers',
+      'os-form-contact',
+      'os-footer-enterprise',
     ],
   },
   {
     id: 'preset-ecommerce',
-    name: 'UzMart Pro Storefront',
+    name: 'UzMart Pro Store',
     nameUz: 'Internet-Do‘kon (E-Commerce)',
     category: 'E-Commerce',
-    descriptionUz: 'Qidiruvli menyu, katalog kartochkalari, Click/Payme tariflari va tezkor buyurtma formasi.',
-    descriptionEn: 'Storefront with catalog grid, search utility bar, pricing, and instant order form.',
-    theme: {
-      mode: 'dark',
-      accent: '#22C55E',
-      surface: '#0B0E14',
-      radius: 'rounded',
-      fontFamily: 'Geist',
-    },
-    pages: [
-      {
-        id: 'page-home',
-        name: 'Do‘kon',
-        slug: 'index',
-        title: 'UzMart Pro — Texnika Do‘koni',
-        description: 'Tezkor onlayn do‘kon.',
-        blocks: [
-          createBlockInstance('nav-commerce-bar'),
-          createBlockInstance('hero-centered-editorial', {
-            headline: 'Professional studiya texnikasi bir bosishda',
-            subheadline: 'Rasmiy kafolat, Toshkent bo‘ylab 2 soatda yetkazish va Click / Payme orqali xavfsiz to‘lov.',
-            primaryCta: 'Katalogni ochish',
-            secondaryCta: 'Aksiyalar',
-          }),
-          createBlockInstance('commerce-product-grid'),
-          createBlockInstance('saas-testimonials-wall'),
-          createBlockInstance('form-contact-webhook', { heading: 'Tezkor buyurtma berish' }),
-          createBlockInstance('footer-fat-columns', { brand: 'UZMART PRO' }),
-        ],
-      },
+    descriptionUz: 'Qidiruvli do‘kon menyusi, mahsulotlar katalogi, mijozlar fikri va tezkor buyurtma formasi.',
+    descriptionEn: 'Modern online store with search bar, product catalog, reviews, and instant order form.',
+    accent: '#22C55E',
+    mode: 'dark',
+    stylePreset: 'fintech',
+    blueprintIds: [
+      'os-nav-flowbite-store',
+      'os-hero-meraki-center',
+      'os-commerce-catalog',
+      'os-testimonials-meraki',
+      'os-form-contact',
+      'os-footer-enterprise',
     ],
   },
   {
     id: 'preset-saas',
-    name: 'SaaS Cloud Platform',
+    name: 'CloudCore SaaS Portal',
     nameUz: 'SaaS & Korporativ Portal',
     category: 'SaaS',
-    descriptionUz: 'Bento arxitektura, taqqoslash jadvali, KPI ko‘rsatkichlar va tariflar.',
-    descriptionEn: 'Enterprise SaaS portal with Bento grid, specs matrix, KPIs, and pricing.',
-    theme: {
-      mode: 'dark',
-      accent: '#A78BFA',
-      surface: '#0B0E14',
-      radius: 'sharp',
-      fontFamily: 'Geist',
-    },
-    pages: [
-      {
-        id: 'page-home',
-        name: 'Bosh sahifa',
-        slug: 'index',
-        title: 'CloudCore — SaaS Platform',
-        description: 'Next-gen SaaS infrastructure.',
-        blocks: [
-          createBlockInstance('nav-studio-glass', { brand: 'CloudCore OS' }),
-          createBlockInstance('hero-cyber-split'),
-          createBlockInstance('features-bento-grid'),
-          createBlockInstance('features-comparison-table'),
-          createBlockInstance('commerce-pricing-tiers'),
-          createBlockInstance('cta-banner-sharp'),
-          createBlockInstance('footer-fat-columns', { brand: 'CloudCore OS' }),
-        ],
-      },
+    descriptionUz: 'Bento arxitektura, 3 ustunli imkoniyatlar, tariflar va kuchli CTA bloki.',
+    descriptionEn: 'Enterprise SaaS site with Bento grid, capabilities strip, pricing tiers, and CTA.',
+    accent: '#A78BFA',
+    mode: 'dark',
+    stylePreset: 'glass',
+    blueprintIds: [
+      'os-nav-shadcn',
+      'os-hero-split',
+      'os-features-bento',
+      'os-features-preline-3col',
+      'os-pricing-tiers',
+      'os-cta-banner',
+      'os-footer-enterprise',
     ],
   },
   {
     id: 'preset-gaming',
-    name: 'Cyber Arena Gaming Portal',
+    name: 'Cyber Arena Esports',
     nameUz: 'O‘yin va Kibersport Portali',
     category: 'Gaming',
-    descriptionUz: 'Yuqori kontrastli kibersport hero, turnir statistikasi va ro‘yxatdan o‘tish.',
-    descriptionEn: 'High-contrast esports portal with prize pool showcase and registration.',
+    descriptionUz: 'Yuqori kontrastli kibersport hero, turnir statistikasi va jamoa ro‘yxatdan o‘tkazish.',
+    descriptionEn: 'High-contrast esports tournament hub with stats and team registration.',
+    accent: '#F59E0B',
+    mode: 'dark',
+    stylePreset: 'brutal',
+    blueprintIds: [
+      'os-nav-shadcn',
+      'os-hero-gaming',
+      'os-saas-stats',
+      'os-form-contact',
+      'os-footer-enterprise',
+    ],
+  },
+  {
+    id: 'preset-editorial-light',
+    name: 'Swiss Corporate Studio',
+    nameUz: 'Yorug‘ Korporativ & Portfolio',
+    category: 'Corporate',
+    descriptionUz: 'Minimalist oq fon, aniq tipografiya, mijozlar ishonchi va kontakt bo‘limi.',
+    descriptionEn: 'Clean light-mode editorial corporate portal and portfolio.',
+    accent: '#3B82F6',
+    mode: 'light',
+    stylePreset: 'minimal',
+    blueprintIds: [
+      'os-nav-shadcn',
+      'os-hero-meraki-center',
+      'os-features-preline-3col',
+      'os-testimonials-meraki',
+      'os-cta-banner',
+      'os-footer-enterprise',
+    ],
+  },
+  {
+    id: 'preset-blank',
+    name: 'Blank Canvas',
+    nameUz: 'Bo‘sh Maydon (0 dan qurish)',
+    category: 'Custom',
+    descriptionUz: 'Noldan Figma va Webflow uslubida erkin loyihalash uchun toza sahifa.',
+    descriptionEn: 'Start completely blank and assemble freely with primitives or 100k+ blocks.',
+    accent: '#00E5FF',
+    mode: 'dark',
+    stylePreset: 'cyber',
+    blueprintIds: ['os-nav-shadcn', 'os-hero-split'],
+  },
+];
+
+export function createProjectFromPreset(preset: StarterSitePreset, customName?: string): SiteProject {
+  const cfg: ParametricConfig = {
+    stylePreset: preset.stylePreset,
+    accent: preset.accent,
+    mode: preset.mode,
+    density: 'balanced',
+    radius: preset.stylePreset === 'brutal' ? 'sharp' : 'rounded',
+    fontPair: 'geist',
+  };
+
+  const homeNodes = preset.blueprintIds
+    .map((id) => buildBlueprintNode(id, cfg))
+    .filter((n): n is NonNullable<typeof n> => Boolean(n));
+
+  const loginNodes = ['os-nav-shadcn', 'os-form-auth', 'os-footer-enterprise']
+    .map((id) => buildBlueprintNode(id, cfg))
+    .filter((n): n is NonNullable<typeof n> => Boolean(n));
+
+  const projId = uid('proj');
+  const tenantNum = Math.floor(1000 + Math.random() * 8999);
+
+  return {
+    id: projId,
+    tenantId: `tnt_ethith_${tenantNum}`,
+    name: customName?.trim() || preset.name,
+    category: preset.category,
+    domain: `${(customName || preset.name).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.github.io`,
+    dbEngine: 'postgresql',
     theme: {
-      mode: 'dark',
-      accent: '#F59E0B',
-      surface: '#07090D',
-      radius: 'sharp',
+      mode: preset.mode,
+      accent: preset.accent,
+      secondaryAccent: '#A78BFA',
+      surface: preset.mode === 'dark' ? '#0A0D14' : '#FFFFFF',
+      radius: cfg.radius,
       fontFamily: 'Geist',
     },
     pages: [
       {
         id: 'page-home',
-        name: 'Arena',
+        name: 'Home',
         slug: 'index',
-        title: 'CYBER ARENA — Esports Portal',
-        description: 'Tournaments & live rankings.',
-        blocks: [
-          createBlockInstance('nav-studio-glass', { brand: 'CYBER ARENA', ctaText: 'Turnirga kirish' }),
-          createBlockInstance('hero-gaming-arena'),
-          createBlockInstance('saas-stats-strip', {
-            m1Val: '50M UZS',
-            m1Label: 'Mukofot fondi',
-            m2Val: '128',
-            m2Label: 'Jamoalar',
-            m3Val: '12 ms',
-            m3Label: 'Toshkent server ping',
-            m4Val: 'LIVE',
-            m4Label: 'Twitch & YouTube',
-          }),
-          createBlockInstance('form-contact-webhook', {
-            heading: 'Jamoani ro‘yxatdan o‘tkazish',
-            submitText: 'Arizani tasdiqlash',
-          }),
-          createBlockInstance('footer-fat-columns', { brand: 'CYBER ARENA' }),
-        ],
+        title: `${customName?.trim() || preset.name} — ETHITH Reality`,
+        description: preset.descriptionUz,
+        nodes: homeNodes,
+      },
+      {
+        id: 'page-login',
+        name: 'Kirish (Portal)',
+        slug: 'login',
+        title: `Kirish — ${customName?.trim() || preset.name}`,
+        description: 'Shaxsiy kabinet',
+        nodes: loginNodes,
       },
     ],
-  },
-];
-
-export function createDefaultProject(): SiteProject {
-  const starter = STARTER_PRESETS[0];
-  return {
-    id: 'proj_ethith_01',
-    tenantId: 'tnt_ethith_uz_8841',
-    name: 'ETHITH Universal Site',
-    domain: 'ethith-site.github.io',
-    dbEngine: 'postgresql',
-    theme: { ...starter.theme },
-    pages: starter.pages,
-    activePageId: starter.pages[0].id,
+    activePageId: 'page-home',
+    comments: [
+      {
+        id: 'cmt_1',
+        pageId: 'page-home',
+        x: 780,
+        y: 165,
+        author: 'Muhammad',
+        text: 'Hero sarlavhasini ikki marta bosib tahrirlash yoki o‘ng paneldan Margin/Padding berish mumkin.',
+        resolved: false,
+        createdAt: new Date().toISOString(),
+      },
+    ],
     pdfSheet: {
       id: 'pdf_unit_04',
       title: 'English Grammar Workbook — Page 12',
@@ -335,10 +315,7 @@ export function createDefaultProject(): SiteProject {
         enabled: true,
         endpoint: 'https://notify.eskiz.uz/api/message/sms/send',
         eventTrigger: 'orders.created',
-        config: {
-          senderId: '4546',
-          template: 'ETHITH: Buyurtmangiz #{{order_id}} qabul qilindi!',
-        },
+        config: { senderId: '4546', template: 'ETHITH: Buyurtmangiz #{{order_id}} qabul qilindi!' },
       },
       {
         id: 'int_telegram',
@@ -347,10 +324,7 @@ export function createDefaultProject(): SiteProject {
         enabled: true,
         endpoint: 'https://api.telegram.org/bot<TOKEN>/sendMessage',
         eventTrigger: 'lead.submitted',
-        config: {
-          chatId: '@ethith_orders_channel',
-          parseMode: 'HTML',
-        },
+        config: { chatId: '@ethith_orders_channel', parseMode: 'HTML' },
       },
       {
         id: 'int_click',
@@ -359,10 +333,7 @@ export function createDefaultProject(): SiteProject {
         enabled: true,
         endpoint: 'https://api.ethith.uz/webhooks/click/complete',
         eventTrigger: 'payment.click',
-        config: {
-          merchantId: '24810',
-          serviceId: '31094',
-        },
+        config: { merchantId: '24810', serviceId: '31094' },
       },
       {
         id: 'int_payme',
@@ -371,10 +342,7 @@ export function createDefaultProject(): SiteProject {
         enabled: true,
         endpoint: 'https://api.ethith.uz/webhooks/payme',
         eventTrigger: 'payment.payme',
-        config: {
-          merchantKey: 'payme_live_sandbox',
-          currency: 'UZS',
-        },
+        config: { merchantKey: 'payme_live_sandbox', currency: 'UZS' },
       },
       {
         id: 'int_stripe',
@@ -383,12 +351,17 @@ export function createDefaultProject(): SiteProject {
         enabled: false,
         endpoint: 'https://api.ethith.uz/webhooks/stripe',
         eventTrigger: 'payment.stripe',
-        config: {
-          currency: 'USD',
-          mode: 'subscription',
-        },
+        config: { currency: 'USD', mode: 'subscription' },
       },
     ],
     updatedAt: new Date().toISOString(),
   };
+}
+
+export function createInitialProjects(): SiteProject[] {
+  return [
+    createProjectFromPreset(STARTER_PRESETS[0], 'ETHITH Academy Pro'),
+    createProjectFromPreset(STARTER_PRESETS[1], 'UzMart Flagship Store'),
+    createProjectFromPreset(STARTER_PRESETS[2], 'CloudCore SaaS'),
+  ];
 }
