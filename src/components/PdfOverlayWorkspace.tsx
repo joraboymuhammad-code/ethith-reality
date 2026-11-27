@@ -42,8 +42,23 @@ export const PdfOverlayWorkspace: React.FC<PdfOverlayWorkspaceProps> = ({
   const [gradeReport, setGradeReport] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
 
+  const stageWrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [sheetScale, setSheetScale] = useState(1);
+
+  useEffect(() => {
+    const wrap = stageWrapRef.current;
+    if (!wrap) return;
+    const recalc = () => {
+      const avail = Math.max(280, wrap.clientWidth - 36);
+      setSheetScale(Math.min(1, +(avail / 780).toFixed(3)));
+    };
+    recalc();
+    const ro = new ResizeObserver(recalc);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, []);
   const dragState = useRef<{
     id: string;
     startClientX: number;
@@ -316,45 +331,63 @@ export const PdfOverlayWorkspace: React.FC<PdfOverlayWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* PDF Sheet Stage */}
-        <div className="flex-1 overflow-auto canvas-dot-grid p-8 flex items-start justify-center">
+        {/* PDF Sheet Stage — Auto-scaled 780x536 coordinate plane so it never clips horizontally */}
+        <div
+          ref={stageWrapRef}
+          className="flex-1 overflow-auto canvas-dot-grid p-4 flex items-start justify-center"
+        >
+          <div style={{ width: Math.round(780 * sheetScale), height: Math.round(536 * sheetScale) }} className="shrink-0">
           <div
             ref={stageRef}
             onPointerMove={onDragMove}
             onPointerUp={endDrag}
             onClick={() => setSelectedId(null)}
-            className="relative w-full max-w-[820px] aspect-[16/11] bg-[#F8FAFC] text-slate-900 border border-[#2E384B] shadow-[0_24px_70px_rgba(0,0,0,0.6)] overflow-hidden select-none"
+            style={{
+              width: 780,
+              height: 536,
+              transform: `scale(${sheetScale})`,
+              transformOrigin: 'top left',
+            }}
+            className="relative bg-[#F8FAFC] text-slate-900 border border-[#2E384B] shadow-[0_24px_70px_rgba(0,0,0,0.6)] overflow-hidden select-none"
           >
             {sheet.useSampleSheet || !pdfDoc ? (
-              <div className="w-full h-full p-10 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between border-b border-slate-300 pb-3">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
-                      ETHITH EDTECH WORKBOOK // UNIT 04
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-500">PAGE 12</span>
-                  </div>
-                  <h2 className="text-2xl font-bold text-slate-900 mt-5">{sheet.title}</h2>
-                  <p className="text-sm text-slate-600 mt-2">
-                    Complete the sentences below by typing into the interactive fields, or circle/cross the statements.
-                  </p>
-
-                  <div className="mt-8 space-y-7 text-base text-slate-800">
-                    <div>1. She usually ________________________ English every morning before class.</div>
-                    <div>2. They have ________________________ the architecture blueprint on time.</div>
-                  </div>
-
-                  <div className="mt-10 pt-5 border-t border-slate-200">
-                    <div className="text-sm font-semibold text-slate-700 mb-4">
-                      3. Mark the correct architectural principle (Circle) and reject the legacy one (Cross):
-                    </div>
-                    <div className="grid grid-cols-2 gap-8 text-sm font-medium text-slate-800 pl-4">
-                      <div>(A) Clean Static HTML + Tailwind CDN</div>
-                      <div>(B) Heavy Monolithic Plugin Stack</div>
-                    </div>
-                  </div>
+              <div className="relative w-full h-full">
+                {/* Fixed coordinate lines matching overlay percentage anchors */}
+                <div className="absolute left-10 right-10 top-7 flex items-center justify-between border-b border-slate-300 pb-2.5">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
+                    ETHITH EDTECH WORKBOOK // UNIT 04
+                  </span>
+                  <span className="text-[11px] font-mono text-slate-500">PAGE 12</span>
                 </div>
-                <div className="text-[10px] font-mono text-slate-400 border-t border-slate-200 pt-3 flex justify-between">
+                <h2 className="absolute left-10 top-[76px] text-2xl font-bold text-slate-900 leading-none">
+                  {sheet.title}
+                </h2>
+                <p className="absolute left-10 right-10 top-[116px] text-sm text-slate-600">
+                  Complete the sentences by typing in the blanks, then circle the valid statement and cross the invalid one.
+                </p>
+
+                <div className="absolute left-10 right-10 top-[224px] text-[15px] text-slate-800 flex items-center">
+                  <span>1. She usually</span>
+                  <span className="inline-block w-[205px] border-b border-slate-400 mx-2 h-5" />
+                  <span>English every morning.</span>
+                </div>
+                <div className="absolute left-10 right-10 top-[278px] text-[15px] text-slate-800 flex items-center">
+                  <span>2. They have</span>
+                  <span className="inline-block w-[205px] border-b border-slate-400 mx-2 h-5" />
+                  <span>the blueprint on time.</span>
+                </div>
+
+                <div className="absolute left-10 right-10 top-[342px] border-t border-slate-200 pt-3 text-sm font-semibold text-slate-700">
+                  3. Mark the correct architectural principle (Circle) and reject the legacy one (Cross):
+                </div>
+                <div className="absolute left-[138px] top-[398px] text-sm font-medium text-slate-800">
+                  (A) Clean Static HTML + Tailwind
+                </div>
+                <div className="absolute left-[486px] top-[398px] text-sm font-medium text-slate-800">
+                  (B) Legacy Monolithic Plugins
+                </div>
+
+                <div className="absolute left-10 right-10 bottom-5 text-[10px] font-mono text-slate-400 border-t border-slate-200 pt-2.5 flex justify-between">
                   <span>DRAG OVERLAYS IN AUTHOR MODE · TEST IN STUDENT PREVIEW</span>
                   <span>ETHITH PDF ENGINE</span>
                 </div>
@@ -482,6 +515,7 @@ export const PdfOverlayWorkspace: React.FC<PdfOverlayWorkspaceProps> = ({
                 </div>
               );
             })}
+          </div>
           </div>
         </div>
       </div>

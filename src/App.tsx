@@ -38,7 +38,7 @@ import { CodeStudioWorkspace } from './components/CodeStudioWorkspace';
 import { PublishModal } from './components/PublishModal';
 import { CommandPalette } from './components/CommandPalette';
 
-const PROJECTS_KEY = 'ethith_reality_projects_v3';
+const PROJECTS_KEY = 'ethith_reality_projects_v4';
 const USER_KEY = 'ethith_reality_user_v3';
 
 function loadProjects(): SiteProject[] {

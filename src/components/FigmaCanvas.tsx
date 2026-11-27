@@ -245,8 +245,8 @@ export const FigmaCanvas: React.FC<FigmaCanvasProps> = ({
 }) => {
   const viewportRef = useRef<HTMLDivElement>(null);
   const artboardRef = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState(0.76);
-  const [pan, setPan] = useState({ x: 0, y: 20 });
+  const [zoom, setZoom] = useState(0.58);
+  const [pan, setPan] = useState({ x: 0, y: 16 });
   const [device, setDevice] = useState<ViewportDevice>('desktop');
   const [tool, setTool] = useState<CanvasTool>('select');
   const [showGrid, setShowGrid] = useState(true);
@@ -260,6 +260,16 @@ export const FigmaCanvas: React.FC<FigmaCanvasProps> = ({
 
   const artboardWidth =
     device === 'desktop' ? 1240 : device === 'tablet' ? 991 : device === 'mobile-l' ? 767 : 390;
+
+  // Auto-fit zoom cleanly to available center canvas width on mount and device switch
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const avail = Math.max(320, el.clientWidth - 64);
+    const computed = Math.min(0.95, Math.max(0.28, +(avail / artboardWidth).toFixed(2)));
+    setZoom(computed);
+    setPan({ x: 0, y: 16 });
+  }, [artboardWidth]);
 
   const pageComments = comments.filter((c) => c.pageId === pageId && !c.resolved);
   const breadcrumbPath = findNodePath(nodes, selectedNodeId);
@@ -369,14 +379,14 @@ export const FigmaCanvas: React.FC<FigmaCanvasProps> = ({
   return (
     <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#07090D]">
       {/* Webflow-Style Top Breakpoints & Canvas Controls Bar */}
-      <div className="h-9 bg-[#0B0E14] border-b border-[#212836] px-3 flex items-center justify-between gap-3 shrink-0 select-none z-30">
-        <div className="flex items-center gap-2 text-[11px] font-mono text-[#9AA5B8]">
-          <span className="text-[#EDF1F7] font-semibold">{pageName}</span>
+      <div className="h-9 bg-[#0B0E14] border-b border-[#212836] px-2.5 flex items-center justify-between gap-2 shrink-0 select-none z-30 overflow-hidden">
+        <div className="hidden xl:flex items-center gap-1.5 text-[11px] font-mono text-[#9AA5B8] min-w-0 truncate">
+          <span className="text-[#EDF1F7] font-semibold truncate">{pageName}</span>
           <span className="text-[#647087]">/{pageSlug}.html</span>
         </div>
 
         {/* Exact Webflow Breakpoint Switcher */}
-        <div className="flex items-center gap-1 bg-[#07090D] border border-[#212836] p-0.5 rounded">
+        <div className="flex items-center gap-0.5 bg-[#07090D] border border-[#212836] p-0.5 rounded shrink-0">
           {(
             [
               { id: 'desktop', icon: <Monitor className="w-3.5 h-3.5" />, label: 'Desktop 1240px' },
@@ -390,7 +400,7 @@ export const FigmaCanvas: React.FC<FigmaCanvasProps> = ({
               type="button"
               onClick={() => setDevice(bp.id)}
               title={bp.label}
-              className={`studio-btn px-2 py-1 rounded-sm cursor-pointer ${
+              className={`studio-btn px-1.5 py-1 rounded-sm cursor-pointer ${
                 device === bp.id
                   ? 'bg-[#EDF1F7] text-[#07090D]'
                   : 'text-[#9AA5B8] hover:text-white'
@@ -399,17 +409,17 @@ export const FigmaCanvas: React.FC<FigmaCanvasProps> = ({
               {bp.icon}
             </button>
           ))}
-          <span className="px-2 text-[10px] font-mono text-[#647087] tabular-nums border-l border-[#212836]">
+          <span className="px-1.5 text-[10px] font-mono text-[#647087] tabular-nums border-l border-[#212836]">
             {artboardWidth}px
           </span>
         </div>
 
-        {/* Preview & Grid */}
-        <div className="flex items-center gap-1.5">
+        {/* Preview & Comments */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setShowComments((v) => !v)}
-            className={`studio-btn px-2 py-1 text-[11px] font-mono rounded border cursor-pointer ${
+            className={`studio-btn px-2 py-1 text-[10px] font-mono rounded border cursor-pointer whitespace-nowrap ${
               showComments
                 ? 'bg-[#F59E0B]/15 border-[#F59E0B]/60 text-[#F59E0B]'
                 : 'bg-[#10141C] border-[#212836] text-[#9AA5B8]'
@@ -421,14 +431,14 @@ export const FigmaCanvas: React.FC<FigmaCanvasProps> = ({
             type="button"
             onClick={() => setPreviewMode((v) => !v)}
             title="Toggle Interactive Preview (Alt+P)"
-            className={`studio-btn flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded border cursor-pointer ${
+            className={`studio-btn flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border cursor-pointer whitespace-nowrap ${
               previewMode
                 ? 'bg-[#22C55E] border-[#22C55E] text-[#07090D] font-semibold'
                 : 'bg-[#10141C] border-[#212836] text-[#EDF1F7] hover:border-[#00E5FF]'
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>{previewMode ? (locale === 'uz' ? 'Tahrirlash' : 'Exit Preview') : 'Preview'}</span>
+            <span>{previewMode ? (locale === 'uz' ? 'Tahrir' : 'Exit') : 'Preview'}</span>
           </button>
         </div>
       </div>
@@ -595,7 +605,7 @@ export const FigmaCanvas: React.FC<FigmaCanvasProps> = ({
         {/* Figma-Style Floating Bottom Application Tool Dock */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-9 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 bg-[#0B0E14]/95 border border-[#2E384B] px-2 py-1.5 rounded-md shadow-2xl backdrop-blur-md select-none"
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-0.5 bg-[#0B0E14]/95 border border-[#2E384B] px-1.5 py-1 rounded-md shadow-2xl backdrop-blur-md select-none max-w-[calc(100%-28px)] overflow-x-auto"
         >
           {(
             [
@@ -614,7 +624,7 @@ export const FigmaCanvas: React.FC<FigmaCanvasProps> = ({
               type="button"
               onClick={() => setTool(item.id)}
               title={item.tip}
-              className={`studio-btn p-1.5 rounded cursor-pointer ${
+              className={`studio-btn p-1 rounded cursor-pointer shrink-0 ${
                 tool === item.id
                   ? 'bg-[#00E5FF] text-[#07090D]'
                   : 'text-[#9AA5B8] hover:text-[#EDF1F7] hover:bg-[#151B26]'
@@ -624,14 +634,14 @@ export const FigmaCanvas: React.FC<FigmaCanvasProps> = ({
             </button>
           ))}
 
-          <div className="h-4 w-px bg-[#212836] mx-1" />
+          <div className="h-4 w-px bg-[#212836] mx-0.5 shrink-0" />
 
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.3, +(z - 0.1).toFixed(2)))}
-            className="studio-btn p-1 text-[#9AA5B8] hover:text-white cursor-pointer"
+            className="studio-btn p-1 text-[#9AA5B8] hover:text-white cursor-pointer shrink-0"
           >
-            <ZoomOut className="w-3.5 h-3.5" />
+            <ZoomOut className="w-3 h-3" />
           </button>
           <button
             type="button"
@@ -639,39 +649,39 @@ export const FigmaCanvas: React.FC<FigmaCanvasProps> = ({
               setZoom(1);
               setPan({ x: 0, y: 20 });
             }}
-            className="px-1 text-[11px] font-mono text-[#EDF1F7] tabular-nums cursor-pointer"
+            className="px-1 text-[10px] font-mono text-[#EDF1F7] tabular-nums cursor-pointer shrink-0"
           >
             {Math.round(zoom * 100)}%
           </button>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(1.6, +(z + 0.1).toFixed(2)))}
-            className="studio-btn p-1 text-[#9AA5B8] hover:text-white cursor-pointer"
+            className="studio-btn p-1 text-[#9AA5B8] hover:text-white cursor-pointer shrink-0"
           >
-            <ZoomIn className="w-3.5 h-3.5" />
+            <ZoomIn className="w-3 h-3" />
           </button>
           <button
             type="button"
             onClick={fitCanvas}
             title="Fit to screen"
-            className="studio-btn p-1 text-[#9AA5B8] hover:text-white cursor-pointer"
+            className="studio-btn p-1 text-[#9AA5B8] hover:text-white cursor-pointer shrink-0"
           >
-            <Maximize2 className="w-3.5 h-3.5" />
+            <Maximize2 className="w-3 h-3" />
           </button>
           <button
             type="button"
             onClick={() => setShowGrid((g) => !g)}
             title="Toggle Grid"
-            className={`studio-btn p-1 rounded cursor-pointer ${showGrid ? 'text-[#00E5FF]' : 'text-[#647087]'}`}
+            className={`studio-btn p-1 rounded cursor-pointer shrink-0 ${showGrid ? 'text-[#00E5FF]' : 'text-[#647087]'}`}
           >
-            <Grid3X3 className="w-3.5 h-3.5" />
+            <Grid3X3 className="w-3 h-3" />
           </button>
         </div>
       </main>
 
       {/* Webflow Bottom DOM Breadcrumb Bar */}
-      <div className="h-7 bg-[#0B0E14] border-t border-[#212836] px-3 flex items-center justify-between text-[11px] font-mono text-[#9AA5B8] shrink-0 select-none">
-        <div className="flex items-center gap-1 overflow-x-auto">
+      <div className="h-7 bg-[#0B0E14] border-t border-[#212836] px-3 flex items-center justify-between text-[11px] font-mono text-[#9AA5B8] shrink-0 select-none overflow-hidden whitespace-nowrap">
+        <div className="flex items-center gap-1 overflow-x-auto min-w-0">
           <button
             type="button"
             onClick={() => onSelectNode(null)}

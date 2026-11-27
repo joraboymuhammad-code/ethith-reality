@@ -536,16 +536,16 @@ export const OPEN_SOURCE_BLUEPRINTS: BlockBlueprint[] = [
                     style: { width: '100%', height: '240px', borderRadius: p.rBtn },
                   }),
                   el('div', 'Hero Metrics Row', {
-                    style: { display: 'grid', gridCols: '3', gap: '16px' },
+                    style: { display: 'grid', gridCols: '3', gap: '20px' },
                     children: [
                       ['0.3s', 'CDN Tezlik'],
-                      ['99.99%', 'Barqarorlik'],
-                      ['24/7', 'Telegram & SMS'],
+                      ['99.9%', 'Barqarorlik'],
+                      ['24/7', 'Telegram'],
                     ].map(([val, lbl]) =>
                       el('div', `Metric ${lbl}`, {
                         style: { display: 'flex', flexDirection: 'column', gap: '4px' },
                         children: [
-                          el('span', 'Metric Value', { text: val, style: { fontSize: '20px', fontWeight: '700', color: p.accent, fontFamily: '"JetBrains Mono", monospace' } }),
+                          el('span', 'Metric Value', { text: val, style: { fontSize: '18px', fontWeight: '700', color: p.accent, fontFamily: '"JetBrains Mono", monospace' } }),
                           el('span', 'Metric Label', { text: lbl, style: { fontSize: '12px', color: p.muted } }),
                         ],
                       })
